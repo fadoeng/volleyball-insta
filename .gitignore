@@ -1,0 +1,7 @@
+node_modules/
+out/
+# Lizenzpflichtige Schriften und persönliche Fotos gehören nicht in das öffentliche Repo
+video/public/fonts/KAMIKZOM.ttf
+video/public/fonts/NuttyNoisses.otf
+video/public/fotos/
+video/public/ring/
