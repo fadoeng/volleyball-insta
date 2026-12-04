@@ -1,6 +1,7 @@
 import React from 'react';
-import { Composition } from 'remotion';
+import { Composition, Still } from 'remotion';
 import { LOOP_FRAMES, SpieltagLoop } from './Loop';
+import { Lineup } from './Lineup';
 import { Meme, MEME_FRAMES } from './meme/Meme';
 
 export const RemotionRoot: React.FC = () => (
@@ -14,5 +15,6 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Meme" component={Meme} durationInFrames={MEME_FRAMES} fps={30} width={1080} height={1920} />
     {/* mit Ton aus public/audio/meme.wav, gebaut von scripts/meme-audio.sh (nicht im Repo) */}
     <Composition id="MemeTon" component={() => <Meme ton />} durationInFrames={MEME_FRAMES} fps={30} width={1080} height={1920} />
+    <Still id="Lineup" component={Lineup} width={1080} height={1350} />
   </>
 );
