@@ -2,46 +2,36 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { ThreeCanvas } from '@remotion/three';
-import { AbsoluteFill, continueRender, delayRender, Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, continueRender, staticFile, delayRender, Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Figure, Look, Pose, TEAM } from './Figure';
 import { TopBar } from '../Brand';
 import { KineticWord } from '../Motion';
 import { C, FONT_HEAD } from '../theme';
+import { bei, frame, SPRACHE_ENDE, WORTE } from './sprache';
 
 // "In dieser Stadt geht samstags jeder feiern … außer uns. Huss huss huss."
 // 9:16, 30 fps. Die Zeiten in T sind Platzhalter, bis die Sprachaufnahme da ist: dann auf die Wörter legen.
+// Alle Zeiten kommen aus den Wort-Zeitstempeln der Sprachaufnahme (sprache.ts)
 export const T = {
   stadt: 0, // "In dieser Stadt geht samstags jeder feiern."
-  hand: 48, // "Die Handballer."
-  frisbee: 72, // "Die Frisbee-Spieler."
-  turner: 98, // "Sogar die Turner."
-  jeder: 126, // "Jeder …"
-  ausser: 150, // "… außer uns."
-  // dreimal "Huss huss huss!", jedes Mal eine andere Aktion in der Halle.
-  // Ein Huss alle HUSS_ABSTAND Frames, danach etwas Luft bis zur nächsten Aktion (AKTION Frames je Block)
-  aufschlag: 174,
-  annahme: 198,
-  angriff: 222,
-  spieltag: 246, // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
-  ende: 312, // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
-  dauer: 390,
+  hand: bei('Die', 0), // "Die Handballer."
+  frisbee: bei('Die', 1), // "Die Frisbee-Spieler."
+  turner: bei('Sogar'), // "Sogar die Turner."
+  jeder: bei('Jeder'), // "Jeder …"
+  ausser: bei('…'), // "… außer uns."
+  // dreimal "Huss huss huss!", jedes Mal eine andere Aktion in der Halle
+  aufschlag: bei('HUSS!', 0),
+  annahme: bei('HUSS!', 3),
+  angriff: bei('HUSS!', 6),
+  spieltag: frame(9.36), // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
+  ende: bei('Samstag,'), // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
+  dauer: frame(SPRACHE_ENDE) + 24,
 };
-// Untertitel Wort für Wort wie im Original: jedes Segment wird gleichmäßig auf seine Wörter verteilt
-const HUSS_ABSTAND = 6;
-const AKTION = 24;
-const HUSS = (from: number) => ({ from, to: from + 3 * HUSS_ABSTAND, text: 'HUSS! HUSS! HUSS!' });
-const SAETZE: { from: number; to: number; text: string }[] = [
-  { from: 2, to: T.hand, text: 'In dieser Stadt geht samstags jeder feiern.' },
-  { from: T.hand, to: T.frisbee, text: 'Die Handballer.' },
-  { from: T.frisbee, to: T.turner, text: 'Die Frisbee-Spieler.' },
-  { from: T.turner, to: T.jeder, text: 'Sogar die Turner.' },
-  { from: T.jeder, to: T.ausser, text: 'Jeder …' },
-  { from: T.ausser + 4, to: T.aufschlag, text: 'außer uns.' },
-  HUSS(T.aufschlag),
-  HUSS(T.annahme),
-  HUSS(T.angriff),
-  { from: T.spieltag, to: T.ende, text: 'Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim.' },
-];
+// Die drei Huss eines Blocks, relativ zum Blockbeginn
+const husse = (n: number): [number, number, number] => {
+  const a = bei('HUSS!', n);
+  return [0, bei('HUSS!', n + 1) - a, bei('HUSS!', n + 2) - a];
+};
 const BEAT = 18; // 100 BPM für das Tanzen im Club
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
@@ -283,7 +273,7 @@ const Club: React.FC<{ shot: 'hand' | 'frisbee' | 'turner' | 'weit'; freezeAt?: 
 
 // ---------- Szene 3: Halle, drei Aktionen auf "Huss huss huss" ----------
 // Die Choreografie ist auf 36 Takt-Frames geschrieben (ein "Huss" alle 12). Hall rechnet die echten Frames
-// darauf um, sodass die drei Huss im Abstand von HUSS_ABSTAND kommen.
+// darauf um, sodass jedes Huss genau auf sein Wort in der Aufnahme fällt.
 type KF = [number, number][];
 const kf = (f: number, keys: KF) => {
   if (f <= keys[0][0]) return keys[0][1];
@@ -448,8 +438,11 @@ const ZEIGEN: Record<Aktion, string[]> = {
   annahme: ['Michelle', 'Gabi', 'Daniel', 'Maren', 'Lina'],
   angriff: ['Daniel', 'Gabi', 'Maren', 'Lina'],
 };
-const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
-  const f = (useCurrentFrame() * 12) / HUSS_ABSTAND;
+const Hall: React.FC<{ aktion: Aktion; huss: [number, number, number] }> = ({ aktion, huss }) => {
+  // echte Frames auf Takt-Frames abbilden: Huss k liegt bei 12 k
+  const real = useCurrentFrame();
+  const step = huss[2] - huss[1];
+  const f = real < huss[1] ? (12 * real) / huss[1] : real < huss[2] ? 12 + (12 * (real - huss[1])) / (huss[2] - huss[1]) : 24 + (12 * (real - huss[2])) / step;
   const poses: Record<string, { pos: [number, number, number]; pose: Pose }> = {};
   for (const m of TEAM) poses[m.name] = { pos: AUF[m.name], pose: { ...READY, y: READY.y! + Math.sin((f + m.name.length * 3) * 0.3) * 0.04 } };
   let ball: [number, number, number] = [0, -5, 0];
@@ -577,29 +570,26 @@ const Lineup: React.FC = () => {
 // ---------- Untertitel: ein Wort nach dem anderen ----------
 const Words: React.FC = () => {
   const f = useCurrentFrame();
-  for (const s of SAETZE) {
-    if (f < s.from || f >= s.to) continue;
-    const words = s.text.split(' ');
-    const step = (s.to - s.from) / words.length;
-    const i = Math.min(words.length - 1, Math.floor((f - s.from) / step));
-    const age = f - (s.from + i * step);
-    const pop = 1 + 0.18 * Math.max(0, 1 - age / 4);
-    const huss = words[i].startsWith('HUSS');
-    return (
-      <div style={{ position: 'absolute', left: 0, right: 0, top: huss ? 1180 : 1040, display: 'flex', justifyContent: 'center' }}>
-        <div
-          style={{
-            fontFamily: FONT_HEAD, fontWeight: 900, fontStyle: 'italic', fontSize: huss ? 210 : 120, lineHeight: 1,
-            color: huss ? C.pink : C.papier, WebkitTextStroke: `${huss ? 14 : 10}px ${C.tinte}`, paintOrder: 'stroke fill',
-            textTransform: 'uppercase', transform: `scale(${pop})`,
-          }}
-        >
-          {words[i]}
-        </div>
+  let i = -1;
+  for (let k = 0; k < WORTE.length; k++) if (frame(WORTE[k].t) <= f) i = k;
+  if (i < 0) return null;
+  const words = WORTE.map((w) => w.text);
+  const age = f - frame(WORTE[i].t);
+  const pop = 1 + 0.18 * Math.max(0, 1 - age / 4);
+  const huss = words[i].startsWith('HUSS');
+  return (
+    <div style={{ position: 'absolute', left: 0, right: 0, top: huss ? 1180 : 1040, display: 'flex', justifyContent: 'center' }}>
+      <div
+        style={{
+          fontFamily: FONT_HEAD, fontWeight: 900, fontStyle: 'italic', fontSize: huss ? 210 : 120, lineHeight: 1,
+          color: huss ? C.pink : C.papier, WebkitTextStroke: `${huss ? 14 : 10}px ${C.tinte}`, paintOrder: 'stroke fill',
+          textTransform: 'uppercase', transform: `scale(${pop})`,
+        }}
+      >
+        {words[i]}
       </div>
-    );
-  }
-  return null;
+    </div>
+  );
 };
 
 // ---------- Abschlusskarte ----------
@@ -612,12 +602,12 @@ const EndCard: React.FC = () => {
         <TopBar logo={[C.papier, C.pink]} color={C.tinte} id="meme-end" />
       </div>
       <div style={{ position: 'absolute', left: 72, top: 520, display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <KineticWord text="Samstag" size={150} color={C.beere} start={6} />
-        <KineticWord text="14:00 Uhr" size={210} color={C.papier} start={10} />
-        <KineticWord text="Mühlentalschule" size={128} color={C.papier} start={16} />
-        <KineticWord text="Bad Rappenau" size={96} color={C.tinte} start={22} />
+        <KineticWord text="Samstag" size={150} color={C.beere} start={0} />
+        <KineticWord text="14:00 Uhr" size={210} color={C.papier} start={bei('vierzehn') - T.ende} />
+        <KineticWord text="Mühlentalschule" size={128} color={C.papier} start={bei('Mühlentalschule.') - T.ende} />
+        <KineticWord text="Bad Rappenau" size={96} color={C.tinte} start={bei('Mühlentalschule.') - T.ende + 6} />
         <div style={{ height: 40 }} />
-        <KineticWord text="Seid dabei!" size={160} color={C.tinte} start={34} />
+        <KineticWord text="Seid dabei!" size={160} color={C.tinte} start={bei('Seid') - T.ende} />
       </div>
     </AbsoluteFill>
   );
@@ -638,7 +628,8 @@ const useFontsReady = () => {
   return ready;
 };
 
-export const Meme: React.FC = () => {
+// ton: Sprachaufnahme aus public/audio/meme.mp3 (bereits schneller und höher, siehe sprache.ts)
+export const Meme: React.FC<{ ton?: boolean }> = ({ ton = false }) => {
   const f = useCurrentFrame();
   const ready = useFontsReady();
   if (!ready) return null;
@@ -655,13 +646,14 @@ export const Meme: React.FC = () => {
           <Club shot="weit" freezeAt={T.ausser - T.jeder} />
         </AbsoluteFill>
       </Sequence>
-      <Sequence from={T.aufschlag} durationInFrames={AKTION}><Hall aktion="aufschlag" /></Sequence>
-      <Sequence from={T.annahme} durationInFrames={AKTION}><Hall aktion="annahme" /></Sequence>
-      <Sequence from={T.angriff} durationInFrames={AKTION}><Hall aktion="angriff" /></Sequence>
+      <Sequence from={T.aufschlag} durationInFrames={T.annahme - T.aufschlag}><Hall aktion="aufschlag" huss={husse(0)} /></Sequence>
+      <Sequence from={T.annahme} durationInFrames={T.angriff - T.annahme}><Hall aktion="annahme" huss={husse(3)} /></Sequence>
+      <Sequence from={T.angriff} durationInFrames={T.spieltag - T.angriff}><Hall aktion="angriff" huss={husse(6)} /></Sequence>
       <Sequence from={T.spieltag} durationInFrames={T.ende - T.spieltag}><Lineup /></Sequence>
       <Sequence from={T.ende}><EndCard /></Sequence>
 
       {f < T.ende && <Words />}
+      {ton && <Audio src={staticFile('audio/meme.mp3')} />}
     </AbsoluteFill>
   );
 };
