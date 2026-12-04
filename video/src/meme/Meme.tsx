@@ -611,7 +611,7 @@ const EndCard: React.FC = () => {
         <KineticWord text="Samstag" size={150} color={C.beere} start={0} />
         <KineticWord text="14:00 Uhr" size={210} color={C.papier} start={bei('vierzehn') - T.ende} />
         <KineticWord text="Mühlentalschule" size={128} color={C.papier} start={bei('Mühlentalschule.') - T.ende} />
-        <KineticWord text="Bad Rappenau" size={96} color={C.tinte} start={bei('Mühlentalschule.') - T.ende + 6} />
+        <KineticWord text="Zimmerhof" size={96} color={C.tinte} start={bei('Mühlentalschule.') - T.ende + 6} />
         <div style={{ height: 40 }} />
         <KineticWord text="Seid dabei!" size={160} color={C.tinte} start={bei('Seid') - T.ende} />
       </div>
