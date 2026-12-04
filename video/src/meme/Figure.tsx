@@ -46,7 +46,9 @@ const canvasTex = (w: number, h: number, draw: (ctx: CanvasRenderingContext2D) =
   return t;
 };
 
-const flat = (color: string) => new THREE.MeshToonMaterial({ color });
+// Glatter Kunststoff wie bei Roblox
+const plastic = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, ...o });
+const flat = (color: string) => plastic({ color });
 
 const faceTex = (l: Look) =>
   canvasTex(256, 256, (ctx) => {
@@ -117,33 +119,51 @@ const faceTex = (l: Look) =>
     }
   });
 
-// Trikot vorne/hinten: pink mit schwarzer Bahn, Nummer in Weiß (wie das echte TVBR-Trikot)
+// Trikot nach den Fotos: Magenta, schwarze Bahn auf der linken Bildseite, schwarzes Dreieck unten rechts,
+// schwarzer V-Ausschnitt, Nummer oben rechts, BAUER und FEEL THE HEAT in Weiß.
+export const MAGENTA = '#C8166A';
 const jerseyTex = (nr: number, back: boolean) =>
-  canvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = '#C8246A';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = C.tinte;
-    ctx.fillRect(back ? 150 : 40, 0, 46, 256);
-    // V-Ausschnitt vorne
+  canvasTex(512, 512, (ctx) => {
+    ctx.fillStyle = MAGENTA;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#141014';
     if (!back) {
-      ctx.beginPath();
-      ctx.moveTo(96, 0);
-      ctx.lineTo(128, 34);
-      ctx.lineTo(160, 0);
+      ctx.fillRect(70, 0, 96, 512); // Bahn links
+      ctx.beginPath(); // Dreieck unten rechts
+      ctx.moveTo(512, 300);
+      ctx.lineTo(512, 512);
+      ctx.lineTo(300, 512);
       ctx.fill();
-    }
-    ctx.fillStyle = C.papier;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `${back ? 150 : 86}px Trikot, 'Barlow Condensed'`;
-    ctx.fillText(String(nr), back ? 120 : 190, back ? 130 : 100);
-    if (!back) {
-      ctx.font = "italic 900 34px 'Barlow Condensed'";
-      ctx.fillText('TVBR', 150, 196);
+      ctx.beginPath(); // V-Ausschnitt
+      ctx.moveTo(176, 0);
+      ctx.lineTo(256, 92);
+      ctx.lineTo(336, 0);
+      ctx.fill();
+      ctx.fillStyle = MAGENTA;
+      ctx.beginPath();
+      ctx.moveTo(204, 0);
+      ctx.lineTo(256, 62);
+      ctx.lineTo(308, 0);
+      ctx.fill();
+      ctx.fillStyle = '#F7F2F4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${nr > 9 ? 110 : 130}px Trikot, 'Barlow Condensed'`;
+      ctx.fillText(String(nr), 400, 150);
+      ctx.font = "900 112px 'Barlow Condensed'";
+      ctx.fillText('BAUER', 300, 300);
+      ctx.font = "800 54px 'Barlow Condensed'";
+      ctx.fillText('FEEL THE HEAT', 300, 376);
+    } else {
+      ctx.fillRect(346, 0, 96, 512);
+      ctx.fillStyle = '#F7F2F4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${nr > 9 ? 230 : 270}px Trikot, 'Barlow Condensed'`;
+      ctx.fillText(String(nr), 230, 270);
     }
   });
 
-// Volleyball: gelb mit blauen Bahnen wie der Mikasa aus den Fotos
 const vballTex = () =>
   canvasTex(256, 128, (ctx) => {
     ctx.fillStyle = '#F2C230';
@@ -193,7 +213,7 @@ const headTex = (l: Look) => {
 };
 
 const Box: React.FC<{ size: [number, number, number]; pos: [number, number, number]; mat: THREE.Material | THREE.Material[] }> = ({ size, pos, mat }) => (
-  <mesh position={pos} material={mat}>
+  <mesh position={pos} material={mat} castShadow receiveShadow>
     <boxGeometry args={size} />
   </mesh>
 );
@@ -203,16 +223,16 @@ export const Figure: React.FC<{ look: Look; pose?: Pose; position?: [number, num
 }) => {
   const mats = useMemo(() => {
     const skin = flat(look.haut);
-    const shirtColor = look.trikot != null ? '#C8246A' : look.shirt ?? '#888';
+    const shirtColor = look.trikot != null ? MAGENTA : look.shirt ?? '#888';
     const shirt = flat(shirtColor);
     const torso = look.trikot != null
-      ? [shirt, shirt, shirt, shirt, new THREE.MeshToonMaterial({ map: jerseyTex(look.trikot, false) }), new THREE.MeshToonMaterial({ map: jerseyTex(look.trikot, true) })]
+      ? [shirt, shirt, shirt, shirt, new THREE.MeshStandardMaterial({ roughness: 0.55, map: jerseyTex(look.trikot, false) }), new THREE.MeshStandardMaterial({ roughness: 0.55, map: jerseyTex(look.trikot, true) })]
       : shirt;
     const hose = flat(look.hose ?? C.tinte);
     const hair = flat(look.haar?.farbe ?? '#000');
     // Kopf: Gesicht nur vorne
-    const head = new THREE.MeshToonMaterial({ map: headTex(look) });
-    return { skin, shirt, torso, hose, hair, head, black: flat(C.tinte), white: flat('#F4F1EC'), ball: new THREE.MeshLambertMaterial({ color: '#E8A21E', flatShading: true }), disc: flat('#F26B1D'), vball: new THREE.MeshToonMaterial({ map: vballTex() }) };
+    const head = new THREE.MeshStandardMaterial({ roughness: 0.55, map: headTex(look) });
+    return { skin, shirt, torso, hose, hair, head, black: flat(C.tinte), white: flat('#F4F1EC'), ball: plastic({ color: '#E8A21E', flatShading: true }), disc: flat('#F26B1D'), vball: new THREE.MeshStandardMaterial({ roughness: 0.55, map: vballTex() }) };
   }, [look]);
 
   const p = { armL: 0, armR: 0, armLz: 0, armRz: 0, beinL: 0, beinR: 0, y: 0, dreh: 0, neig: 0, kopf: 0, ...pose };
@@ -232,7 +252,8 @@ export const Figure: React.FC<{ look: Look; pose?: Pose; position?: [number, num
           <Box size={[2, 2, 1]} pos={[0, 1, 0]} mat={mats.torso} />
           {/* Arme: Ärmel in Shirtfarbe, Hände in Hautfarbe */}
           <group position={[-1.5, 1.9, 0]} rotation={[p.armL, 0, -p.armLz]}>
-            <Box size={[0.95, 0.9, 0.95]} pos={[0, -0.45, 0]} mat={mats.shirt} />
+            <Box size={[0.95, 0.9, 0.95]} pos={[0, -0.45, 0]} mat={look.trikot != null ? mats.black : mats.shirt} />
+            {look.trikot != null && <Box size={[0.97, 0.14, 0.97]} pos={[0, -0.86, 0]} mat={mats.shirt} />}
             <Box size={[0.94, 1.1, 0.94]} pos={[0, -1.45, 0]} mat={mats.skin} />
           </group>
           <group position={[1.5, 1.9, 0]} rotation={[p.armR, 0, p.armRz]}>
@@ -250,7 +271,7 @@ export const Figure: React.FC<{ look: Look; pose?: Pose; position?: [number, num
           </group>
           {/* Kopf */}
           <group position={[0, 2.65, 0]} rotation={[0, 0, p.kopf]}>
-            <mesh geometry={headGeo} material={mats.head} />
+            <mesh geometry={headGeo} material={mats.head} castShadow />
             {h && h.stil !== 'glatze' && <Box size={[1.37, 0.35, 1.37]} pos={[0, 0.66, -0.02]} mat={mats.hair} />}
             {h && h.stil !== 'glatze' && <Box size={[1.37, 0.9, 0.3]} pos={[0, 0.2, -0.6]} mat={mats.hair} />}
             {h?.stil === 'kurz' && <Box size={[1.37, 0.25, 0.2]} pos={[0, 0.48, 0.6]} mat={mats.hair} />}
