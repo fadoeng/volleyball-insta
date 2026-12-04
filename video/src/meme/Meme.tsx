@@ -430,6 +430,17 @@ const Impact: React.FC<{ f: number; at: number; p: [number, number] }> = ({ f, a
   );
 };
 
+// Gegner auf der anderen Netzseite (z < 0), schauen zu uns (+z). Trikotfarben sind Platzhalter.
+const GEGNER_LOOK: Look[] = [
+  { haut: '#F2C9A6', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#2A1B14', stil: 'kurz' } },
+  { haut: '#E9B892', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#D9B070', stil: 'zopf' }, lippen: true },
+  { haut: '#C68B63', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#140D0A', stil: 'kurz' } },
+  { haut: '#F2C9A6', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#5A3A22', stil: 'lang' }, lippen: true },
+  { haut: '#F2C9A6', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#3B2417', stil: 'kurz' } },
+  { haut: '#8D5B3E', shirt: '#F4F1EC', hose: '#1F4E9A', haar: { farbe: '#140D0A', stil: 'dutt' }, lippen: true },
+];
+const GEGNER_POS: [number, number, number][] = [[-5, 0, -2.8], [0.2, 0, -2.4], [5, 0, -2.8], [-5.5, 0, -9], [0, 0, -10], [5.5, 0, -9]];
+
 type Aktion = 'aufschlag' | 'annahme' | 'angriff';
 // Wer pro Aktion im Bild steht: die Beteiligten und ein paar Mitspieler, die die Sicht nicht verdecken
 const ZEIGEN: Record<Aktion, string[]> = {
@@ -488,10 +499,10 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
       },
     };
     ball = f < 12 ? arc(f, -2, 12, [-4, 8, -12], [-1.5, 2.4, 9.8], 4) : f < 24 ? arc(f, 12, 24, [-1.5, 2.4, 9.8], [4.5, 7.6, 3.0], 5) : arc(f, 24, 40, [4.5, 7.6, 3.0], [-3, 9, 1.8], 3);
-    // Huss 1 von hinten auf den anfliegenden Ball, Huss 2 durchs Netz auf den Bagger, Huss 3 seitlich auf Gabis Zuspiel
+    // Huss 1 von hinten auf den anfliegenden Ball, Huss 2 seitlich auf den Bagger, Huss 3 seitlich auf Gabis Zuspiel
     cam = [
       { pos: [-1.5, 8, 21 - f * 0.08], look: [-1.5, 4, 0], fov: 50 },
-      { pos: [1, 11, -13], look: [-0.5, 3, 6], fov: 46 },
+      { pos: [-14, 4, 9.5], look: [-1.5, 3, 9], fov: 44 },
       { pos: [13, 4, 4.5], look: [4.5, 6.2, 2.6], fov: 46 },
     ][Math.min(2, Math.floor(f / 12))] as typeof cam;
   } else {
@@ -511,11 +522,11 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
     ball = f < 21 ? arc(f, 0, 21, [2.5, 7.8, 2.6], [-0.9, 9.9, 2.0], 2.5) : arc(f, 21, 26, [-0.9, 9.9, 2.0], [0.5, 0.6, -7], 0);
     if (f > 26) ball = [0.5 + (f - 26) * 0.1, 0.6 + Math.max(0, Math.sin((f - 26) * 0.35)) * 2, -7 - (f - 26) * 0.4];
     impact = <Impact f={f} at={26} p={[0.5, -7]} />;
-    // Huss 1 hinter Daniel beim Anlauf, Huss 2 von der Gegnerseite auf den Sprung, Huss 3 flach auf den Einschlag
+    // Huss 1 hinter Daniel beim Anlauf, Huss 2 seitlich auf Sprung und Block, Huss 3 flach auf den Einschlag
     cam = [
       { pos: [-1.5, 3, 15 - f * 0.1], look: [-1.5, 5, 2], fov: 50 },
-      { pos: [5, 4, -13], look: [-1, 6.6, 2], fov: 46 },
-      { pos: [5, 1.6, -15], look: [0, 1.5, -6], fov: 50 },
+      { pos: [14, 6, 5], look: [-1, 6.8, 0.5], fov: 48 },
+      { pos: [-12, 2.2, -5], look: [0.5, 1.2, -7], fov: 50 },
     ][Math.min(2, Math.floor(f / 12))] as typeof cam;
   }
   return (
@@ -525,6 +536,15 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
       {TEAM.filter((m) => ZEIGEN[aktion].includes(m.name)).map((m) => (
         <Figure key={m.name} look={m.look} pose={{ ...poses[m.name].pose, dreh: Math.PI }} position={poses[m.name].pos} />
       ))}
+      {GEGNER_LOOK.map((l, i) => {
+        // beim Angriff springen die beiden mittleren Netzspieler zum Block, aber zu spät
+        const block = aktion === 'angriff' && (i === 0 || i === 1);
+        const pos: [number, number, number] = block ? [i === 0 ? -2.6 : -0.4, 0, -1.3] : GEGNER_POS[i];
+        const pose: Pose = block
+          ? { y: kf(f, [[0, 0], [18, 0], [24, 2.6], [32, 0]]), armL: kf(f, [[0, -0.7], [18, -2.9]]), armR: kf(f, [[0, -0.7], [18, -2.9]]) }
+          : { ...READY, y: READY.y! + Math.sin((f + i * 5) * 0.3) * 0.04 };
+        return <Figure key={`g${i}`} look={l} position={pos} pose={pose} />;
+      })}
       <Ball3 p={ball} spin={f * 0.35} />
       {impact}
     </Stage>
