@@ -17,16 +17,19 @@ export const T = {
   turner: 98, // "Sogar die Turner."
   jeder: 126, // "Jeder …"
   ausser: 150, // "… außer uns."
-  // dreimal "Huss huss huss!", jedes Mal eine andere Aktion in der Halle (je 36 Frames, ein Huss alle 12)
+  // dreimal "Huss huss huss!", jedes Mal eine andere Aktion in der Halle.
+  // Ein Huss alle HUSS_ABSTAND Frames, danach etwas Luft bis zur nächsten Aktion (AKTION Frames je Block)
   aufschlag: 174,
-  annahme: 210,
-  angriff: 246,
-  spieltag: 282, // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
-  ende: 348, // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
-  dauer: 426,
+  annahme: 198,
+  angriff: 222,
+  spieltag: 246, // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
+  ende: 312, // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
+  dauer: 390,
 };
 // Untertitel Wort für Wort wie im Original: jedes Segment wird gleichmäßig auf seine Wörter verteilt
-const HUSS = (from: number) => ({ from, to: from + 36, text: 'HUSS! HUSS! HUSS!' });
+const HUSS_ABSTAND = 6;
+const AKTION = 24;
+const HUSS = (from: number) => ({ from, to: from + 3 * HUSS_ABSTAND, text: 'HUSS! HUSS! HUSS!' });
 const SAETZE: { from: number; to: number; text: string }[] = [
   { from: 2, to: T.hand, text: 'In dieser Stadt geht samstags jeder feiern.' },
   { from: T.hand, to: T.frisbee, text: 'Die Handballer.' },
@@ -279,7 +282,8 @@ const Club: React.FC<{ shot: 'hand' | 'frisbee' | 'turner' | 'weit'; freezeAt?: 
 };
 
 // ---------- Szene 3: Halle, drei Aktionen auf "Huss huss huss" ----------
-// Zeitpunkte in Frames relativ zum Beginn einer Aktion (je 36 Frames, ein "Huss" alle 12 Frames).
+// Die Choreografie ist auf 36 Takt-Frames geschrieben (ein "Huss" alle 12). Hall rechnet die echten Frames
+// darauf um, sodass die drei Huss im Abstand von HUSS_ABSTAND kommen.
 type KF = [number, number][];
 const kf = (f: number, keys: KF) => {
   if (f <= keys[0][0]) return keys[0][1];
@@ -434,7 +438,7 @@ const ZEIGEN: Record<Aktion, string[]> = {
   angriff: ['Daniel', 'Gabi', 'Maren', 'Lina'],
 };
 const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
-  const f = useCurrentFrame();
+  const f = (useCurrentFrame() * 12) / HUSS_ABSTAND;
   const poses: Record<string, { pos: [number, number, number]; pose: Pose }> = {};
   for (const m of TEAM) poses[m.name] = { pos: AUF[m.name], pose: { ...READY, y: READY.y! + Math.sin((f + m.name.length * 3) * 0.3) * 0.04 } };
   let ball: [number, number, number] = [0, -5, 0];
@@ -631,9 +635,9 @@ export const Meme: React.FC = () => {
           <Club shot="weit" freezeAt={T.ausser - T.jeder} />
         </AbsoluteFill>
       </Sequence>
-      <Sequence from={T.aufschlag} durationInFrames={36}><Hall aktion="aufschlag" /></Sequence>
-      <Sequence from={T.annahme} durationInFrames={36}><Hall aktion="annahme" /></Sequence>
-      <Sequence from={T.angriff} durationInFrames={36}><Hall aktion="angriff" /></Sequence>
+      <Sequence from={T.aufschlag} durationInFrames={AKTION}><Hall aktion="aufschlag" /></Sequence>
+      <Sequence from={T.annahme} durationInFrames={AKTION}><Hall aktion="annahme" /></Sequence>
+      <Sequence from={T.angriff} durationInFrames={AKTION}><Hall aktion="angriff" /></Sequence>
       <Sequence from={T.spieltag} durationInFrames={T.ende - T.spieltag}><Lineup /></Sequence>
       <Sequence from={T.ende}><EndCard /></Sequence>
 
