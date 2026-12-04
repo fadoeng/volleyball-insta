@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 IN="$1"
 TEMPO=1.18
 HUSS_START=6.1   # Sekunden im fertigen Ton, wie in sprache.ts
-HUSS_BLOCK=1.1 
+HUSS_BLOCK=0.85
 CUT_A=6.08       # deutsche Aufnahme (fertiges Tempo): bis hier vor den Huss
 CUT_B=7.95       # ab hier nach den Huss ("Wir haben nämlich ..."), folgt direkt auf den dritten Huss-Block
 D=public/audio
