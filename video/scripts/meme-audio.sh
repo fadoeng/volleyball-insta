@@ -27,7 +27,8 @@ if [ -f "$D/musik.mp3" ]; then
   FADE=$(python3 -c "print(max(0, $LEN + 1.1 - 1.0))")
   # Musik unter die Stimme: Sidechain duckt die Musik, sobald gesprochen wird
   ffmpeg -v error -y -i "$D/stimme.wav" -i "$D/musik.mp3" -filter_complex "
-    [0:a]asplit=2[v][key];
+    [0:a]asplit=2[v][k0];
+    [k0]apad=whole_dur=$(python3 -c "print($LEN + 1.1)")[key];
     [1:a]atrim=0:$(python3 -c "print($LEN + 1.1)"),asetpts=PTS-STARTPTS,volume=0.55,afade=t=out:st=${FADE}:d=1.0[m];
     [m][key]sidechaincompress=threshold=0.03:ratio=8:attack=15:release=350:makeup=1[md];
     [v][md]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1[out]" -map "[out]" "$D/meme.wav"
