@@ -21,8 +21,9 @@ export const T = {
   aufschlag: 174,
   annahme: 210,
   angriff: 246,
-  ende: 282, // "Samstag, vierzehn Uhr, Mühlentalschule."
-  dauer: 360,
+  spieltag: 282, // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
+  ende: 348, // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
+  dauer: 426,
 };
 // Untertitel Wort für Wort wie im Original: jedes Segment wird gleichmäßig auf seine Wörter verteilt
 const HUSS = (from: number) => ({ from, to: from + 36, text: 'HUSS! HUSS! HUSS!' });
@@ -36,6 +37,7 @@ const SAETZE: { from: number; to: number; text: string }[] = [
   HUSS(T.aufschlag),
   HUSS(T.annahme),
   HUSS(T.angriff),
+  { from: T.spieltag, to: T.ende, text: 'Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim.' },
 ];
 const BEAT = 18; // 100 BPM für das Tanzen im Club
 
@@ -429,7 +431,7 @@ type Aktion = 'aufschlag' | 'annahme' | 'angriff';
 const ZEIGEN: Record<Aktion, string[]> = {
   aufschlag: ['Ivan', 'Luca', 'Berit', 'Gabi', 'Daniel'],
   annahme: ['Michelle', 'Gabi', 'Daniel', 'Maren', 'Lina'],
-  angriff: ['Daniel', 'Gabi', 'Michelle', 'Maren', 'Lina'],
+  angriff: ['Daniel', 'Gabi', 'Maren', 'Lina'],
 };
 const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
   const f = useCurrentFrame();
@@ -454,9 +456,12 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
       },
     };
     ball = f < 22 ? arc(f, 2, 18, [2.2, 3.4, z + 0.6], [2.2, 9.6, z + 0.4], 4) : arc(f, 22, 36, [2.2, 9.4, z - 0.4], [-1, 1.2, -12], 3);
-    // Seitenansicht, die Kamera schwenkt mit dem Ball Richtung Netz
-    const lz = kf(f, [[0, z - 1], [20, z - 1], [36, 3]]);
-    cam = { pos: [16, 5.5, lz + 1], look: [0, 6, lz], fov: 54 };
+    // Huss 1 von vorne auf den Anwurf, Huss 2 seitlich beim Sprung, Huss 3 von hinten über das Netz
+    cam = [
+      { pos: [4.5, 3.2, z - 8 + f * 0.05], look: [1.5, 5.5, z], fov: 48 },
+      { pos: [16, 5.5, z], look: [0, 6.5, z - 1], fov: 54 },
+      { pos: [2.5, 8.5, z + 8 - (f - 24) * 0.1], look: [0, 4, -2], fov: 50 },
+    ][Math.min(2, Math.floor(f / 12))] as typeof cam;
   } else if (aktion === 'annahme') {
     // Michelle nimmt an (Bagger), Gabi spielt zu (Pritschen)
     poses.Michelle = {
@@ -479,7 +484,12 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
       },
     };
     ball = f < 12 ? arc(f, -2, 12, [-4, 8, -12], [-1.5, 2.4, 9.8], 4) : f < 24 ? arc(f, 12, 24, [-1.5, 2.4, 9.8], [4.5, 7.6, 3.0], 5) : arc(f, 24, 40, [4.5, 7.6, 3.0], [-3, 9, 1.8], 3);
-    cam = { pos: [1 - f * 0.04, 11, -13], look: [0, 3, 6], fov: 46 };
+    // Huss 1 von hinten auf den anfliegenden Ball, Huss 2 durchs Netz auf den Bagger, Huss 3 seitlich auf Gabis Zuspiel
+    cam = [
+      { pos: [-1.5, 8, 21 - f * 0.08], look: [-1.5, 4, 0], fov: 50 },
+      { pos: [1, 11, -13], look: [-0.5, 3, 6], fov: 46 },
+      { pos: [13, 4, 4.5], look: [4.5, 6.2, 2.6], fov: 46 },
+    ][Math.min(2, Math.floor(f / 12))] as typeof cam;
   } else {
     // Daniel greift an: Anlauf, Absprung, Schmetterball ins gegnerische Feld
     poses.Daniel = {
@@ -497,7 +507,12 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
     ball = f < 21 ? arc(f, 0, 21, [2.5, 7.8, 2.6], [-0.9, 9.9, 2.0], 2.5) : arc(f, 21, 26, [-0.9, 9.9, 2.0], [0.5, 0.6, -7], 0);
     if (f > 26) ball = [0.5 + (f - 26) * 0.1, 0.6 + Math.max(0, Math.sin((f - 26) * 0.35)) * 2, -7 - (f - 26) * 0.4];
     impact = <Impact f={f} at={26} p={[0.5, -7]} />;
-    cam = { pos: [5, 4 + f * 0.03, -13], look: [-1, 6.2, 2], fov: 46 };
+    // Huss 1 hinter Daniel beim Anlauf, Huss 2 von der Gegnerseite auf den Sprung, Huss 3 flach auf den Einschlag
+    cam = [
+      { pos: [-1.5, 3, 15 - f * 0.1], look: [-1.5, 5, 2], fov: 50 },
+      { pos: [5, 4, -13], look: [-1, 6.6, 2], fov: 46 },
+      { pos: [5, 1.6, -15], look: [0, 1.5, -6], fov: 50 },
+    ][Math.min(2, Math.floor(f / 12))] as typeof cam;
   }
   return (
     <Stage bg="#E6DCCD" preset="halle">
@@ -508,6 +523,29 @@ const Hall: React.FC<{ aktion: Aktion }> = ({ aktion }) => {
       ))}
       <Ball3 p={ball} spin={f * 0.35} />
       {impact}
+    </Stage>
+  );
+};
+
+// ---------- "Wir haben nämlich Spieltag …": alle acht in einer Reihe, jubeln im Takt ----------
+const Lineup: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <Stage bg="#E6DCCD" preset="halle">
+      <Cam pos={[0, 5.5, 24 - f * 0.08]} look={[0, 4.2, 4]} fov={44} />
+      <HallSet />
+      {TEAM.map((m, i) => {
+        const b = ((f + i * 2) % BEAT) / BEAT;
+        const hop = Math.sin(b * Math.PI);
+        return (
+          <Figure
+            key={m.name}
+            look={m.look}
+            position={[(i - 3.5) * 2.5, 0, 4 + (i % 2) * 1.2]}
+            pose={{ y: hop * 0.8, armL: -2.8 - hop * 0.3, armR: -2.8 - hop * 0.3, armLz: 0.25, armRz: 0.25, beinL: hop * 0.2, beinR: -hop * 0.2 }}
+          />
+        );
+      })}
     </Stage>
   );
 };
@@ -555,7 +593,7 @@ const EndCard: React.FC = () => {
         <KineticWord text="Mühlentalschule" size={128} color={C.papier} start={16} />
         <KineticWord text="Bad Rappenau" size={96} color={C.tinte} start={22} />
         <div style={{ height: 40 }} />
-        <KineticWord text="Kommt vorbei!" size={140} color={C.tinte} start={34} />
+        <KineticWord text="Seid dabei!" size={160} color={C.tinte} start={34} />
       </div>
     </AbsoluteFill>
   );
@@ -595,7 +633,8 @@ export const Meme: React.FC = () => {
       </Sequence>
       <Sequence from={T.aufschlag} durationInFrames={36}><Hall aktion="aufschlag" /></Sequence>
       <Sequence from={T.annahme} durationInFrames={36}><Hall aktion="annahme" /></Sequence>
-      <Sequence from={T.angriff} durationInFrames={T.ende - T.angriff}><Hall aktion="angriff" /></Sequence>
+      <Sequence from={T.angriff} durationInFrames={36}><Hall aktion="angriff" /></Sequence>
+      <Sequence from={T.spieltag} durationInFrames={T.ende - T.spieltag}><Lineup /></Sequence>
       <Sequence from={T.ende}><EndCard /></Sequence>
 
       {f < T.ende && <Words />}
