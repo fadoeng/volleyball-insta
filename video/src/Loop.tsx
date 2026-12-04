@@ -7,7 +7,7 @@ import { SPIELTAG } from './data';
 
 // Spieltag-Post als Loop für den Feed (4:5). 20 Schläge bei 100 BPM, 1 Schlag = 18 Frames.
 // Ablauf: Hero (Schriftwand SPIELTAG, Infoblock) -> Kreis-Wipe vom Ball: Datum -> Gegner -> Halle -> zurück zum Hero.
-// In den Info-Szenen rückt Michelle nach rechts, die Schriftwand wird ton in ton, und die Info steht groß und ruhig links.
+// In den Info-Szenen rückt die Person nach rechts, die Schriftwand wird ton in ton, und die Info steht groß und ruhig links.
 // Kreis bleibt das einzige Deko-Element.
 
 export const BEAT = 18;
@@ -15,19 +15,37 @@ export const LOOP_FRAMES = 20 * BEAT; // 360 Frames, 12 s
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-// Porträt wie im statischen Post: Höhe 1100, rechter Rand -180, unten bündig (PNG 837×1075)
-const SCALE = 1100 / 1075;
-const PORTRAIT = { left: 1260 - 837 * SCALE, top: 250 };
-// Ball im PNG gemessen: Mitte (135.5, 138), Radius ca. 130
-const BALL = { x: PORTRAIT.left + 135.5 * SCALE, y: PORTRAIT.top + 133.5 * SCALE, r: 128.5 * SCALE };
-// Drehung des Balls um die Hochachse: Bildfolge aus scripts/ball-spin.py, eine Umdrehung = 15 Bilder
+// Freigestelltes Foto aus data.ts: unten bündig, Höhe und linke Kante in px, Ball im PNG gemessen
+const FOTO = SPIELTAG.foto;
+// Geometrie je Format. Wird zu Beginn jedes Renders von SpieltagLoop gesetzt, alle Teile darunter lesen sie.
+type Format = 'post' | 'story';
+let H = 1350;
+let SCALE = 1;
+let PORTRAIT = { left: 0, top: 0 };
+let BALL = { x: 0, y: 0, r: 0 };
+let COL = { left: 72, width: 480, top: 300, bottom: 1278 };
+let EDGE = { top: 40, bottom: 72 }; // Abstand von Kopfzeile und Infoblock zum Rand
+let ROWS = 6;
+const layout = (format: Format) => {
+  const story = format === 'story';
+  // Story: Instagram legt oben die Profilzeile und unten das Antwortfeld darüber
+  H = story ? 1920 : 1350;
+  const hoehe = story ? FOTO.hoeheStory : FOTO.hoehe;
+  const links = story ? FOTO.linksStory : FOTO.links;
+  SCALE = hoehe / FOTO.png[1];
+  PORTRAIT = { left: links, top: H - hoehe };
+  BALL = { x: PORTRAIT.left + FOTO.ball.x * SCALE, y: PORTRAIT.top + FOTO.ball.y * SCALE, r: FOTO.ball.r * SCALE };
+  COL = story ? { left: 72, width: 420, top: 400, bottom: 1640 } : { left: 72, width: 480, top: 300, bottom: 1278 };
+  EDGE = story ? { top: 180, bottom: 300 } : { top: 40, bottom: 72 };
+  ROWS = story ? 9 : 6;
+};
+// Drehung des Balls um die Hochachse (nur wenn FOTO.dreht): Bildfolge aus scripts/ball-spin.py, eine Umdrehung = 15 Bilder
 const SPIN_FRAMES = 15;
 const SPIN_BOX = 280;
 const MAX_R = 1700;
 
-// Info-Spalte links, solange Michelle nach rechts gerückt ist
+// Info-Spalte links, solange die Person nach rechts gerückt ist
 const SHIFT = 140;
-const COL = { left: 72, width: 480, top: 300, bottom: 1278 };
 
 // width: eigene Höchstbreite, wenn die Zeile sonst hinter die Person läuft
 type Line = { text: string; color: string; max: number; gapBefore?: number; width?: number };
@@ -66,9 +84,9 @@ const SCENES: Scene[] = [
 ];
 const WIPE = 14; // Frames, bis der Kreis das Bild füllt
 
-const ROW_TOP = 150;
+// Schriftwand beginnt unter der Kopfzeile (Post 150, Story 290)
+const rowTop = () => EDGE.top + 110;
 const ROW_PITCH = 200;
-const ROWS = 6;
 const GAP = 70;
 
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -83,7 +101,7 @@ const fit = (text: string, max: number, width: number) => Math.min(max, Math.flo
 // Laufgeschwindigkeit so, dass SPIELTAG im Hero nach dem Loop genau zwei Wortlängen weiter steht (nahtlos)
 const speed = () => (2 * (textWidth('SPIELTAG', WORD_SIZE) + GAP)) / LOOP_FRAMES;
 
-// Michelle rückt in den Info-Szenen nach rechts und kommt zum Hero zurück
+// Die Person rückt in den Info-Szenen nach rechts und kommt zum Hero zurück
 const useShift = (f: number) => {
   const { fps } = useVideoConfig();
   const cfg = { damping: 15, stiffness: 120 };
@@ -103,7 +121,7 @@ const Row: React.FC<{ text: string; color: string; index: number; f: number; ent
   const offset = ((((travel + kick) % period) + period) % period) - period;
   const copies = Math.ceil(1080 / period) + 2;
   return (
-    <div style={{ position: 'absolute', left: 0, top: ROW_TOP + index * ROW_PITCH, width: 1080, height: WORD_SIZE * 0.86 }}>
+    <div style={{ position: 'absolute', left: 0, top: rowTop() + index * ROW_PITCH, width: 1080, height: WORD_SIZE * 0.86 }}>
       {Array.from({ length: copies }, (_, k) => (
         <span
           key={k}
@@ -124,7 +142,7 @@ const wipeRadius = (f: number, at: number) =>
 
 // Bildfläche minus Kreis, damit Vordergrund einer Szene unter dem nächsten Wipe verschwindet
 const minusCircle = (cx: number, cy: number, r: number) =>
-  `path(evenodd, 'M0 0 H1080 V1350 H0 Z M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z')`;
+  `path(evenodd, 'M0 0 H1080 V${H} H0 Z M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0 Z')`;
 
 // Hintere Ebene einer Szene: Fläche, Schriftwand, Kopfzeile
 const SceneBack: React.FC<{ sc: Scene; f: number; cx: number }> = ({ sc, f, cx }) => {
@@ -135,7 +153,7 @@ const SceneBack: React.FC<{ sc: Scene; f: number; cx: number }> = ({ sc, f, cx }
       {Array.from({ length: ROWS }, (_, i) => (
         <Row key={i} text={sc.rows[i % sc.rows.length]} color={i === 0 && sc.hero ? sc.hero : sc.rowColor} index={i} f={f} enter={sc.at} />
       ))}
-      <div style={{ position: 'absolute', left: 72, right: 72, top: 40 }}>
+      <div style={{ position: 'absolute', left: 72, right: 72, top: EDGE.top }}>
         <TopBar logo={sc.logo} color={sc.ink} id={`loop-${sc.at}`} />
       </div>
     </AbsoluteFill>
@@ -195,7 +213,7 @@ const Pulses: React.FC<{ f: number; cx: number }> = ({ f, cx }) => {
   return <>{out}</>;
 };
 
-const Michelle: React.FC<{ f: number; shift: number }> = ({ f, shift }) => {
+const Person: React.FC<{ f: number; shift: number }> = ({ f, shift }) => {
   const { fps } = useVideoConfig();
   // kleiner Punch bei jedem Szenenwechsel, Fußpunkt bleibt unten
   let punch = 0;
@@ -205,12 +223,12 @@ const Michelle: React.FC<{ f: number; shift: number }> = ({ f, shift }) => {
     if (age >= 0 && age < 40) punch += Math.sin(Math.PI * Math.min(1, age / 10)) * (1 - spring({ frame: age, fps, config: { damping: 12 } })) * 0.05;
   }
   return (
-    <AbsoluteFill style={{ transform: `translateX(${shift}px) scale(${1 + punch})`, transformOrigin: `${BALL.x}px 1350px` }}>
-      <Img src={staticFile('ring/michelle.png')} style={{ position: 'absolute', left: PORTRAIT.left, top: PORTRAIT.top, height: 1100 }} />
-      <Img
+    <AbsoluteFill style={{ transform: `translateX(${shift}px) scale(${1 + punch})`, transformOrigin: `${BALL.x}px ${H}px` }}>
+      <Img src={staticFile(FOTO.src)} style={{ position: 'absolute', left: PORTRAIT.left, top: PORTRAIT.top, height: FOTO.png[1] * SCALE }} />
+      {FOTO.dreht && <Img
         src={staticFile(`ring/ball/${String(f % SPIN_FRAMES).padStart(2, '0')}.png`)}
         style={{ position: 'absolute', left: PORTRAIT.left, top: PORTRAIT.top, width: SPIN_BOX * SCALE }}
-      />
+      />}
     </AbsoluteFill>
   );
 };
@@ -233,7 +251,7 @@ const Info: React.FC<{ f: number }> = ({ f }) => {
   const exitAt = SCENES[1].at - 10;
   const enterAt = SCENES[4].at + 10;
   return (
-    <div style={{ position: 'absolute', left: 72, bottom: 72, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+    <div style={{ position: 'absolute', left: 72, bottom: EDGE.bottom, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
       {lines.map((l, i) => {
         const out = interpolate(f, [exitAt + i * 2, exitAt + i * 2 + 8], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
         const back = spring({ frame: f - enterAt - i * 3, fps, config: { damping: 18, stiffness: 160 } });
@@ -257,8 +275,9 @@ const Info: React.FC<{ f: number }> = ({ f }) => {
   );
 };
 
-// stehend: Michelle bleibt in den Info-Szenen stehen, die große Info liegt dann hinter ihr
-export const SpieltagLoop: React.FC<{ stehend?: boolean }> = ({ stehend = false }) => {
+// stehend: die Person bleibt in den Info-Szenen stehen, die große Info liegt dann hinter ihr
+export const SpieltagLoop: React.FC<{ stehend?: boolean; format?: Format }> = ({ stehend = false, format = 'post' }) => {
+  layout(format);
   const f = useCurrentFrame();
   const moved = useShift(f);
   const shift = stehend ? 0 : moved;
@@ -268,9 +287,9 @@ export const SpieltagLoop: React.FC<{ stehend?: boolean }> = ({ stehend = false 
     <AbsoluteFill style={{ background: C.pink, overflow: 'hidden' }}>
       {SCENES.map((sc) => <SceneBack key={sc.at} sc={sc} f={f} cx={cx} />)}
       <Pulses f={f} cx={cx} />
-      {/* stehend: Info liegt hinter Michelle, ihr Arm darf etwas verdecken */}
+      {/* stehend: Info liegt hinter der Person, der Arm darf etwas verdecken */}
       {stehend && texts}
-      <Michelle f={f} shift={shift} />
+      <Person f={f} shift={shift} />
       {!stehend && texts}
       <Info f={f} />
     </AbsoluteFill>

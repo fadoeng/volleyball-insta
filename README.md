@@ -10,7 +10,7 @@ npm run render   # schreibt out/spieltag-loop.mp4
 ```
 
 - `video/src/data.ts`: Spieltag, Gegner, Halle. Für jeden Spieltag nur hier ändern.
-- `video/src/Loop.tsx`: Spieltag-Loop 4:5, 20 Schläge bei 100 BPM (12 s).
+- `video/src/Loop.tsx`: Spieltag-Loop, 20 Schläge bei 100 BPM (12 s). Kompositionen `SpieltagLoopStehend` (Post 4:5) und `SpieltagStory` (9:16).
 - `video/scripts/ball-spin.py`: Bildfolge für den Ball, der sich auf dem Finger dreht.
 
 Nicht im Repo (öffentlich): die lizenzierten Schriften Komikazoom und Nutty Noisses (`video/public/fonts/`)
