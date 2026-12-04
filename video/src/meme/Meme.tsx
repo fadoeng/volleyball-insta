@@ -7,7 +7,7 @@ import { Figure, Look, Pose, TEAM } from './Figure';
 import { TopBar } from '../Brand';
 import { KineticWord } from '../Motion';
 import { C, FONT_HEAD } from '../theme';
-import { bei, frame, SPRACHE_ENDE, WORTE } from './sprache';
+import { bei, frame, NACH_HUSS, SPRACHE_ENDE, WORTE } from './sprache';
 
 // "In dieser Stadt geht samstags jeder feiern … außer uns. Huss huss huss."
 // 9:16, 30 fps. Die Zeiten in T sind Platzhalter, bis die Sprachaufnahme da ist: dann auf die Wörter legen.
@@ -23,7 +23,7 @@ export const T = {
   aufschlag: bei('HUSS!', 0),
   annahme: bei('HUSS!', 3),
   angriff: bei('HUSS!', 6),
-  spieltag: frame(9.36), // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
+  spieltag: Math.round(NACH_HUSS * 30), // "Wir haben nämlich Spieltag gegen Eppelheim und Reicholzheim."
   ende: bei('Samstag,'), // "Samstag, vierzehn Uhr, Mühlentalschule. Seid dabei!"
   dauer: frame(SPRACHE_ENDE) + 24,
 };
@@ -439,10 +439,16 @@ const ZEIGEN: Record<Aktion, string[]> = {
   angriff: ['Daniel', 'Gabi', 'Maren', 'Lina'],
 };
 const Hall: React.FC<{ aktion: Aktion; huss: [number, number, number] }> = ({ aktion, huss }) => {
-  // echte Frames auf Takt-Frames abbilden: Huss k liegt bei 12 k
+  // echte Frames auf Takt-Frames abbilden: Huss k liegt bei 12 k, nach dem dritten Huss läuft die Aktion
+  // bis zum Ende der Szene auf Takt-Frame 40 aus
   const real = useCurrentFrame();
-  const step = huss[2] - huss[1];
-  const f = real < huss[1] ? (12 * real) / huss[1] : real < huss[2] ? 12 + (12 * (real - huss[1])) / (huss[2] - huss[1]) : 24 + (12 * (real - huss[2])) / step;
+  const { durationInFrames } = useVideoConfig();
+  const f =
+    real < huss[1]
+      ? (12 * real) / huss[1]
+      : real < huss[2]
+        ? 12 + (12 * (real - huss[1])) / (huss[2] - huss[1])
+        : 24 + (16 * (real - huss[2])) / Math.max(1, durationInFrames - 1 - huss[2]);
   const poses: Record<string, { pos: [number, number, number]; pose: Pose }> = {};
   for (const m of TEAM) poses[m.name] = { pos: AUF[m.name], pose: { ...READY, y: READY.y! + Math.sin((f + m.name.length * 3) * 0.3) * 0.04 } };
   let ball: [number, number, number] = [0, -5, 0];
@@ -628,7 +634,8 @@ const useFontsReady = () => {
   return ready;
 };
 
-// ton: Sprachaufnahme aus public/audio/meme.mp3 (bereits schneller und höher, siehe sprache.ts)
+const TON = 'audio/meme.wav';
+// ton: fertiger Ton aus public/audio/meme.wav (bereits schneller und höher, siehe sprache.ts)
 export const Meme: React.FC<{ ton?: boolean }> = ({ ton = false }) => {
   const f = useCurrentFrame();
   const ready = useFontsReady();
@@ -653,7 +660,7 @@ export const Meme: React.FC<{ ton?: boolean }> = ({ ton = false }) => {
       <Sequence from={T.ende}><EndCard /></Sequence>
 
       {f < T.ende && <Words />}
-      {ton && <Audio src={staticFile('audio/meme.mp3')} />}
+      {ton && <Audio src={staticFile(TON)} />}
     </AbsoluteFill>
   );
 };
