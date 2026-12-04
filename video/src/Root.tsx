@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { LOOP_FRAMES, SpieltagLoop } from './Loop';
+import { Meme, MEME_FRAMES } from './meme/Meme';
 
 export const RemotionRoot: React.FC = () => (
   <>
@@ -9,5 +10,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="SpieltagLoopStehend" component={() => <SpieltagLoop stehend />} durationInFrames={LOOP_FRAMES} fps={30} width={1080} height={1350} />
     {/* dieselbe Szene als Story, 9:16 */}
     <Composition id="SpieltagStory" component={() => <SpieltagLoop stehend format="story" />} durationInFrames={LOOP_FRAMES} fps={30} width={1080} height={1920} />
+    {/* "In dieser Stadt geht samstags jeder feiern … außer uns", Reel 9:16 */}
+    <Composition id="Meme" component={Meme} durationInFrames={MEME_FRAMES} fps={30} width={1080} height={1920} />
   </>
 );

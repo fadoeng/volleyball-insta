@@ -39,3 +39,6 @@ export const H = 1920;
 export const PAD = 72;
 // Instagram legt oben Profilzeile und unten Antwortfeld über die Story.export const SAFE_TOP = 160;
 export const SAFE_BOTTOM = 260;
+
+// Trikotnummern (Komikazoom). Lizenzpflichtig, liegt nicht im Repo: public/fonts/KAMIKZOM.ttf
+loadFont('Trikot', 'KAMIKZOM.ttf', '400', 'normal', 'truetype');
