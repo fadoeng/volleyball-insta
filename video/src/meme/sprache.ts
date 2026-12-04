@@ -4,7 +4,7 @@ export const TEMPO = 1.18;
 export const FPS = 30;
 export const frame = (sek: number) => Math.round((sek / TEMPO) * FPS);
 
-// "Huss huss huss" kommt aus dem Original-Meme (public/audio/huss.wav, 0,58 s, drei Huss bei 0,05 / 0,26 / 0,45 s).
+// "Huss huss huss" kommt aus dem Original-Meme (public/audio/huss.wav, 0,68 s, komprimiert, drei Huss bei 0,05 / 0,26 / 0,45 s).
 // Es ersetzt die deutschen Huss der Aufnahme und liegt dreimal hintereinander ab HUSS_START (Sekunden im fertigen Ton).
 export const HUSS_START = 6.1;
 export const HUSS_BLOCK = 1.1; // Abstand der drei Blöcke, dazwischen läuft die Aktion aus
