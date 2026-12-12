@@ -33,3 +33,12 @@ export const KADER = [
   { nr: 22, name: 'Lina', pos: 'Zuspiel' },
 ];
 export const FEHLT: number[] = [];
+
+// Ergebnisse des letzten Spieltags. Sätze aus unserer Sicht (TVBR zuerst)
+export const ERGEBNIS = {
+  datum: '05.12.2026 · Mühlentalschule',
+  spiele: [
+    { gegner: 'ASV Eppelheim', saetze: ['26:24', '20:25', '15:25', '20:25'] },
+    { gegner: 'VfB Reicholzheim 2', saetze: ['25:23', '25:22', '24:26', '23:25', '9:15'] },
+  ],
+};

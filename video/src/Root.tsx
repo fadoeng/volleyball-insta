@@ -2,6 +2,7 @@ import React from 'react';
 import { Composition, Still } from 'remotion';
 import { LOOP_FRAMES, SpieltagLoop } from './Loop';
 import { Lineup } from './Lineup';
+import { Ergebnis } from './Ergebnis';
 import { LogoStill } from './LogoStill';
 import { Meme, MEME_FRAMES } from './meme/Meme';
 
@@ -17,6 +18,7 @@ export const RemotionRoot: React.FC = () => (
     {/* mit Ton aus public/audio/meme.wav, gebaut von scripts/meme-audio.sh (nicht im Repo) */}
     <Composition id="MemeTon" component={() => <Meme ton />} durationInFrames={MEME_FRAMES} fps={30} width={1080} height={1920} />
     <Still id="Lineup" component={Lineup} width={1080} height={1350} />
+    <Still id="Ergebnis" component={Ergebnis} width={1080} height={1350} />
     {/* Vereinslogo, transparent, 2048 px: hell, pink, dunkel */}
     {(['hell', 'pink', 'dunkel'] as const).map((v) => (
       <Still key={v} id={`Logo-${v}`} component={() => <LogoStill variante={v} />} width={2048} height={2048} />
